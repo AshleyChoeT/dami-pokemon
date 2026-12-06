@@ -342,6 +342,7 @@ function switchTab(tab) {
     if (v) v.hidden = t !== tab;
   });
   renderTab();
+  if (tab !== 'dex') roamClear();
   window.scrollTo({ top: 0, behavior: 'auto' });
 }
 
@@ -596,6 +597,7 @@ function renderDex() {
     ui.selUid = first ? first.uid : null;
   }
   view.innerHTML = playgroundHTML() + dexGridHTML();
+  startRoam();
 }
 
 function playgroundHTML() {
@@ -603,9 +605,11 @@ function playgroundHTML() {
   const placed = state.pokemons.filter((p) => p.slot != null).sort((a, b) => a.slot - b.slot).slice(0, MAX_STAGE);
   const mons = placed.map((p) => {
     const d = dexOf(p.id); if (!d) return '';
-    const s = STAGE_SLOTS[p.slot] || STAGE_SLOTS[0];
-    return '<button class="stage-mon ' + (p.uid === ui.selUid ? 'is-sel' : '') + '" style="left:' + s.x + '%;top:' + s.y + '%" data-mon="' + p.uid + '" type="button" aria-label="' + esc(d.name) + '">' +
-      '<img src="' + artwork(d.n) + '" alt="' + esc(d.name) + '" loading="lazy" onerror="window.imgFallback(this)">' +
+    const raw = ROAM.pos[p.uid] || STAGE_SLOTS[p.slot] || STAGE_SLOTS[0];
+    const s = roamPt(raw);
+    const dir = ROAM.dir[p.uid] || 1;
+    return '<button class="stage-mon ' + (p.uid === ui.selUid ? 'is-sel' : '') + '" style="left:' + s.x.toFixed(2) + '%;top:' + s.y.toFixed(2) + '%;z-index:' + roamZ(s.y) + '" data-mon="' + p.uid + '" type="button" aria-label="' + esc(d.name) + '">' +
+      '<span class="mon-body" style="--dir:' + dir + '"><img src="' + artwork(d.n) + '" alt="' + esc(d.name) + '" loading="lazy" onerror="window.imgFallback(this)"></span>' +
       '<span class="stage-mon__name">' + esc(d.name) + '</span>' +
     '</button>';
   }).join('');
@@ -619,9 +623,229 @@ function playgroundHTML() {
       '<button class="bg-tab ' + (b.key === state.bg ? 'is-active' : '') + '" data-bg="' + b.key + '" type="button"><span class="bg-tab__emoji">' + b.emoji + '</span>' + b.label + '</button>'
     ).join('') + '</div>' +
     '<div class="stage" id="stage" style="background-image:url(\'' + bg.src + '\')">' + empty + mons + '</div>' +
-    '<p class="stage-hint">포켓몬을 눌러 대사를 듣고, 쓰다듬거나 열매 간식을 줄 수 있어요! 🍓</p>' +
+    '<p class="stage-hint">친구들이 뛰어놀고 있어요! 눌러서 대사를 듣고, 쓰다듬거나 열매 간식을 주세요 🍓</p>' +
     petDetailHTML() +
   '</div>';
+}
+
+/* =========================================================
+   놀이터 자유 이동 — 걷기·달리기·데굴데굴·점프
+   ========================================================= */
+const ROAM = {
+  pos: {},        /* uid -> { x, y } 현재 위치(%) */
+  dir: {},        /* uid -> 1 | -1 바라보는 방향 */
+  timers: [],
+};
+const ROAM_MIN_X = 13, ROAM_MAX_X = 87, ROAM_MIN_Y = 68, ROAM_MAX_Y = 93;
+const ROAM_REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+function roamZ(y) { return 2 + Math.round(y - ROAM_MIN_Y); }
+function roamPt(pt) {
+  return {
+    x: Math.max(ROAM_MIN_X, Math.min(ROAM_MAX_X, Number(pt.x) || 50)),
+    y: Math.max(ROAM_MIN_Y, Math.min(ROAM_MAX_Y, Number(pt.y) || 85)),
+  };
+}
+
+function roamClear() {
+  ROAM.timers.forEach((id) => clearTimeout(id));
+  ROAM.timers.length = 0;
+}
+function roamAfter(fn, ms) {
+  const id = setTimeout(() => {
+    const i = ROAM.timers.indexOf(id);
+    if (i >= 0) ROAM.timers.splice(i, 1);
+    fn();
+  }, ms);
+  ROAM.timers.push(id);
+  return id;
+}
+function roamEl(uid) {
+  const stage = $('#stage');
+  if (!stage) return null;
+  const el = stage.querySelector('[data-mon="' + uid + '"]');
+  return el && stage.contains(el) ? el : null;
+}
+function roamTarget(cur, dist, jitterY) {
+  const others = Object.keys(ROAM.pos).map((k) => ROAM.pos[k]).filter((o) => o && o !== cur);
+  let best = null;
+  for (let i = 0; i < 6; i++) {
+    const sign = Math.random() < 0.5 ? -1 : 1;
+    let x = cur.x + sign * dist * (0.7 + Math.random() * 0.6);
+    if (x < ROAM_MIN_X || x > ROAM_MAX_X) x = cur.x - sign * dist * (0.7 + Math.random() * 0.6);
+    x = Math.max(ROAM_MIN_X, Math.min(ROAM_MAX_X, x));
+    const y = Math.max(ROAM_MIN_Y, Math.min(ROAM_MAX_Y, cur.y + (Math.random() * 2 - 1) * jitterY));
+    best = { x: x, y: y };
+    const crowded = others.some((o) => Math.abs(o.x - x) < 12 && Math.abs(o.y - y) < 8);
+    if (!crowded && Math.abs(x - cur.x) > dist * 0.45) break;
+  }
+  return best || { x: cur.x, y: cur.y };
+}
+function roamFace(el, dx) {
+  const body = el.querySelector('.mon-body');
+  if (!body) return;
+  if (dx < -0.6) { body.style.setProperty('--dir', '-1'); ROAM.dir[el.dataset.mon] = -1; }
+  else if (dx > 0.6) { body.style.setProperty('--dir', '1'); ROAM.dir[el.dataset.mon] = 1; }
+}
+function roamSetDir(el, uid, dir) {
+  ROAM.dir[uid] = dir;
+  const body = el.querySelector('.mon-body');
+  if (body) body.style.setProperty('--dir', String(dir));
+}
+function roamAnim(el, cls, ms) {
+  ['is-walking', 'is-running', 'is-rolling', 'is-jumping', 'is-idle', 'is-looking', 'is-cheer'].forEach((c) => el.classList.remove(c));
+  void el.offsetWidth;
+  if (!cls) return;
+  el.classList.add(cls);
+  if (ms) roamAfter(() => { if (el.classList.contains(cls)) el.classList.remove(cls); }, ms);
+}
+function roamDust(el, n) {
+  const stage = $('#stage');
+  const uid = el.dataset.mon;
+  const pos = ROAM.pos[uid];
+  if (!stage || !pos) return;
+  for (let i = 0; i < n; i++) {
+    const d = document.createElement('span');
+    d.className = 'dust';
+    d.style.left = (pos.x + (Math.random() * 8 - 4)) + '%';
+    d.style.top = (pos.y - Math.random() * 2) + '%';
+    d.style.animationDelay = (i * 0.08) + 's';
+    stage.appendChild(d);
+    setTimeout(() => d.remove(), 700);
+  }
+}
+function roamMove(el, uid, target, dur, cls, ease) {
+  const cur = ROAM.pos[uid] || { x: 50, y: 80 };
+  roamFace(el, target.x - cur.x);
+  el.style.transition = 'left ' + dur + 's ' + (ease || 'ease-in-out') + ', top ' + dur + 's ' + (ease || 'ease-in-out');
+  el.style.left = target.x.toFixed(2) + '%';
+  el.style.top = target.y.toFixed(2) + '%';
+  el.style.zIndex = String(roamZ(target.y));
+  ROAM.pos[uid] = { x: target.x, y: target.y };
+  roamAnim(el, cls, dur * 1000 + 60);
+}
+
+const ROAM_POOL = ['walk', 'walk', 'walk', 'walk', 'run', 'run', 'roll', 'jump', 'jump', 'idle', 'look'];
+function roamPick() {
+  if (ROAM_REDUCED) return Math.random() < 0.6 ? 'walk' : 'idle';
+  return ROAM_POOL[Math.floor(Math.random() * ROAM_POOL.length)];
+}
+
+function roamStep(uid) {
+  const el = roamEl(uid);
+  const p = state.pokemons.find((x) => x.uid === uid);
+  if (!el || !p || p.slot == null) return;
+  const cur = ROAM.pos[uid] || { x: 50, y: 80 };
+  const act = roamPick();
+
+  if (act === 'idle') {
+    roamAnim(el, 'is-idle');
+    roamAfter(() => roamStep(uid), 700 + Math.random() * 1700);
+    return;
+  }
+  if (act === 'look') {
+    roamAnim(el, 'is-looking');
+    roamSetDir(el, uid, (ROAM.dir[uid] || 1) * -1);
+    roamAfter(() => {
+      if (Math.random() < 0.4) { const el2 = roamEl(uid); if (el2) roamSetDir(el2, uid, (ROAM.dir[uid] || 1) * -1); }
+      roamStep(uid);
+    }, 420 + Math.random() * 620);
+    return;
+  }
+  if (act === 'jump') {
+    const hop = roamTarget(cur, 5, 2);
+    const dur = 0.72;
+    roamFace(el, hop.x - cur.x);
+    el.style.transition = 'left ' + dur + 's ease-out, top ' + dur + 's ease-out';
+    el.style.left = hop.x.toFixed(2) + '%';
+    el.style.top = hop.y.toFixed(2) + '%';
+    el.style.zIndex = String(roamZ(hop.y) + 4);
+    ROAM.pos[uid] = { x: hop.x, y: hop.y };
+    roamAnim(el, 'is-jumping');
+    roamAfter(() => roamStep(uid), 780 + Math.random() * 520);
+    return;
+  }
+  if (act === 'roll') {
+    const dist = 12 + Math.random() * 20;
+    const target = roamTarget(cur, dist, 7);
+    const dur = Math.max(0.7, dist / 17);
+    const spin = dur / Math.max(2, Math.round(dist / 7));
+    const img = el.querySelector('img');
+    if (img) img.style.animationDuration = Math.max(0.26, Math.min(0.6, spin)).toFixed(2) + 's';
+    roamMove(el, uid, target, dur, 'is-rolling', 'linear');
+    roamDust(el, 2);
+    roamAfter(() => {
+      const i2 = roamEl(uid) && roamEl(uid).querySelector('img');
+      if (i2) i2.style.animationDuration = '';
+      roamStep(uid);
+    }, dur * 1000 + 180);
+    return;
+  }
+  if (act === 'run') {
+    const dist = 20 + Math.random() * 26;
+    const target = roamTarget(cur, dist, 9);
+    const dur = Math.max(0.55, dist / 34);
+    roamMove(el, uid, target, dur, 'is-running');
+    roamDust(el, 2);
+    roamAfter(() => roamStep(uid), dur * 1000 + 150 + Math.random() * 420);
+    return;
+  }
+  /* walk */
+  const dist = 9 + Math.random() * 17;
+  const target = roamTarget(cur, dist, 6);
+  const dur = Math.max(1.0, dist / 7);
+  roamMove(el, uid, target, dur, 'is-walking');
+  roamAfter(() => roamStep(uid), dur * 1000 + 220 + Math.random() * 700);
+}
+
+function startRoam() {
+  roamClear();
+  const stage = $('#stage');
+  if (!stage) return;
+  const placed = state.pokemons.filter((p) => p.slot != null)
+    .sort((a, b) => a.slot - b.slot).slice(0, MAX_STAGE);
+  /* 지금 놀이터에 있는 친구 위치만 남기기 */
+  const keep = {};
+  placed.forEach((p) => { if (ROAM.pos[p.uid]) keep[p.uid] = ROAM.pos[p.uid]; });
+  ROAM.pos = keep;
+
+  placed.forEach((p, i) => {
+    const el = roamEl(p.uid);
+    if (!el) return;
+    if (!ROAM.pos[p.uid]) {
+      const s = STAGE_SLOTS[p.slot] || STAGE_SLOTS[0];
+      ROAM.pos[p.uid] = roamPt(s);
+    } else {
+      ROAM.pos[p.uid] = roamPt(ROAM.pos[p.uid]);
+    }
+    if (ROAM.dir[p.uid] == null) ROAM.dir[p.uid] = Math.random() < 0.5 ? -1 : 1;
+    roamSetDir(el, p.uid, ROAM.dir[p.uid]);
+    roamAfter(() => roamStep(p.uid), 260 + i * 300 + Math.random() * 700);
+  });
+}
+
+/* 놀이터에서 친구를 골랐을 때 — 무대를 다시 그리지 않아 뛰놀던 위치 그대로 */
+function selectMonInPlace(uid) {
+  const stage = $('#stage');
+  if (!stage) { renderDex(); return; }
+  const list = stage.querySelectorAll('.stage-mon');
+  if (!list.length) { renderDex(); return; }
+  list.forEach((b) => b.classList.toggle('is-sel', b.dataset.mon === uid));
+  const detail = $('#pet-detail');
+  if (detail) detail.outerHTML = petDetailHTML();
+  else renderDex();
+}
+
+function roamCheer(uid) {
+  const el = roamEl(uid);
+  if (!el) return;
+  roamAnim(el, 'is-cheer', 900);
+}
+
+function monPos(p) {
+  const pos = ROAM.pos[p.uid];
+  if (pos) return pos;
+  return STAGE_SLOTS[p.slot] || STAGE_SLOTS[0];
 }
 
 function petDetailHTML() {
@@ -735,6 +959,7 @@ function actPet(kind, uidStr) {
       say(p.uid, pick(PET_LINES));
       hearts(p, '❤️');
     }
+    roamCheer(p.uid);
     save();
     const el = $('#pet-detail');
     if (el) el.outerHTML = petDetailHTML();
@@ -769,11 +994,11 @@ function say(uidStr, text) {
   const old = stage.querySelector('.bubble');
   if (old) old.remove();
   if (!p || p.slot == null) return;
-  const s = STAGE_SLOTS[p.slot] || STAGE_SLOTS[0];
+  const s = monPos(p);
   const b = document.createElement('div');
   b.className = 'bubble';
-  b.style.left = Math.min(76, Math.max(24, s.x)) + '%';
-  b.style.top = Math.max(20, s.y - 22) + '%';
+  b.style.left = Math.min(78, Math.max(22, s.x)) + '%';
+  b.style.top = Math.max(16, s.y - 24) + '%';
   b.textContent = text;
   stage.appendChild(b);
   clearTimeout(bubbleTimer);
@@ -782,7 +1007,7 @@ function say(uidStr, text) {
 function hearts(p, emoji) {
   const stage = $('#stage');
   if (!stage || p.slot == null) return;
-  const s = STAGE_SLOTS[p.slot] || STAGE_SLOTS[0];
+  const s = monPos(p);
   for (let i = 0; i < 2; i++) {
     const el = document.createElement('span');
     el.className = 'hearts';
@@ -1588,7 +1813,7 @@ function openHelp() {
       '<p>몬스터볼·선물 탭에서 <b>몬스터볼 열기!</b>를 누르면 몬스터볼이 흔들흔들… 하고 새로운 친구가 나와요. 새 친구는 도감에 등록되고 놀이터에 나와요.</p>' +
       '<p>이미 만난 친구가 또 나오면 <b>🍬 진화 사탕 +1</b>과 <b>🍓 열매 +3</b>을 받아요. 전설 포켓몬은 아주 가끔 나오고, 10번째 몬스터볼에는 꼭 한 번 만날 수 있어요! 🌈</p>' +
       '<h3>📖 4. 도감과 놀이터</h3>' +
-      '<p>도감 탭 위쪽 <b>놀이터</b>에서 모은 친구들이 놀고 있어요. 배경은 <b>놀이동산·동네 놀이터·숲속 비밀기지·축구장</b> 4가지로 바꿀 수 있어요.</p>' +
+      '<p>도감 탭 위쪽 <b>놀이터</b>에서 모은 친구들이 놀고 있어요. 걸어다니다가 뛰기도 하고, 데굴데굴 구르고 점프도 해요. 배경은 <b>놀이동산·동네 놀이터·숲속 비밀기지·축구장</b> 4가지로 바꿀 수 있어요.</p>' +
       '<p>포켓몬을 누르면 말풍선 대사가 나오고, 아래에서 <b>👋 쓰다듬기</b>(친밀도 +1), <b>🍓 열매 주기</b>(친밀도 +5), <b>🔴 볼에 넣기</b>를 할 수 있어요. 친밀도가 Lv.20이 되면 MAX!</p>' +
       '<p>아래 도감에는 41마리(엄마가 추가한 친구까지)가 있어요. 아직 못 만난 친구는 실루엣과 <b>???</b>로 보여요.</p>' +
       '<h3>✨ 5. 진화</h3>' +
@@ -1672,11 +1897,12 @@ function handleClick(e) {
   if (bgTab) { state.bg = bgTab.dataset.bg; save(); renderDex(); return; }
   const mon = t.closest('[data-mon]');
   if (mon) {
-    ui.selUid = mon.dataset.mon;
-    renderDex();
-    const p = state.pokemons.find((x) => x.uid === mon.dataset.mon);
+    const uid = mon.dataset.mon;
+    ui.selUid = uid;
+    selectMonInPlace(uid);
+    const p = state.pokemons.find((x) => x.uid === uid);
     const pd = p ? dexOf(p.id) : null;
-    if (p && pd && p.slot != null) say(p.uid, pick(HELLO_LINES).replace('{name}', pd.name));
+    if (p && pd && p.slot != null) { say(p.uid, pick(HELLO_LINES).replace('{name}', pd.name)); roamCheer(p.uid); }
     return;
   }
   const petBtn = t.closest('[data-pet]');
