@@ -53,7 +53,7 @@ function defaultState() {
     reading: DEFAULT_READING.map((i) => ({ ...i })),
     customPokemon: [],  /* [{ id, name, rarity, addedAt }] */
     pity: 0,
-    pin: '1207',
+    pin: '9999',
     bg: 'playground',
     recent: [],
     opens: 0,
@@ -71,7 +71,7 @@ function normalizeState(raw) {
   out.berries = num(raw.berries, base.berries);
   out.pity = Math.min(9, num(raw.pity, 0));
   out.opens = num(raw.opens, 0);
-  out.pin = (typeof raw.pin === 'string' && /^\d{4}$/.test(raw.pin)) ? raw.pin : '1207';
+  out.pin = (typeof raw.pin === 'string' && /^\d{4}$/.test(raw.pin)) ? raw.pin : '9999';
   out.bg = BACKGROUNDS.some((b) => b.key === raw.bg) ? raw.bg : 'playground';
   out.battle = {
     wins: num(raw.battle && raw.battle.wins, 0),
@@ -1144,7 +1144,7 @@ function momPinHTML() {
       const label = k === 'clear' ? '지우기' : k === 'back' ? '⌫' : k;
       return '<button class="pin-key ' + (k === 'clear' || k === 'back' ? 'pin-key--sub' : '') + '" data-pin-key="' + k + '" type="button">' + label + '</button>';
     }).join('') + '</div>' +
-    '<p class="pin-hint">처음 비밀번호는 <b>1207</b>이에요.<br>엄마 모드 ⚙️ 설정에서 바꿀 수 있어요.</p>' +
+    '<p class="pin-hint">처음 비밀번호는 <b>9999</b>이에요.<br>엄마 모드 ⚙️ 설정에서 바꿀 수 있어요.</p>' +
   '</div>';
 }
 
@@ -1596,7 +1596,7 @@ function openHelp() {
       '<h3>⚔️ 6. 배틀</h3>' +
       '<p>내 포켓몬을 고르고 야생 포켓몬과 <b>가위바위보 3판 2선승</b>! 이기면 <b>🍓 열매 +2</b>와 친밀도를 받아요. 열매는 놀이터에서 주는 간식이에요.</p>' +
       '<h3>🔒 7. 엄마 모드</h3>' +
-      '<p>오른쪽 위 <b>🔒 엄마</b>를 누르고 비밀번호 <b>1207</b>을 누르면 열려요.</p>' +
+      '<p>오른쪽 위 <b>🔒 엄마</b>를 누르고 비밀번호 <b>9999</b>을 누르면 열려요.</p>' +
       '<ul>' +
         '<li><b>선물</b>: 몬스터볼 +1, 진화 사탕 +1, 열매 +5를 바로 지급</li>' +
         '<li><b>할 일</b>: 습관·독서 항목 추가 / 수정 / 삭제</li>' +
