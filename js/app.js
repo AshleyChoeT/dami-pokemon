@@ -317,7 +317,7 @@ function renderStats() {
   el.innerHTML =
     '<div class="stat stat--ball"><div class="stat__icon">🔴</div><div class="stat__body">' +
       '<div class="stat__value">' + state.balls + '<small> 개</small></div>' +
-      '<div class="stat__label">내 포켓볼</div></div></div>' +
+      '<div class="stat__label">내 몬스터볼</div></div></div>' +
     '<div class="stat stat--dex"><div class="stat__icon">📖</div><div class="stat__body">' +
       '<div class="stat__value">' + collectedCount() + ' <small>/ ' + getDex().length + '</small></div>' +
       '<div class="stat__label">도감 수집</div></div></div>' +
@@ -368,7 +368,7 @@ function renderHomework() {
     '<div class="segmented">' +
       segBtn('habits', '🧼 매일 습관') +
       segBtn('reading', '📖 독서 보너스') +
-      segBtn('gift', '🔴 포켓볼·선물') +
+      segBtn('gift', '🔴 몬스터볼·선물') +
     '</div>' +
     (ui.hwSeg === 'habits' ? habitsCardHTML() : ui.hwSeg === 'reading' ? readingCardHTML() : giftCardHTML());
 }
@@ -391,9 +391,9 @@ function habitsCardHTML() {
     (items.length ? '<ul class="check-list">' + rows + '</ul>'
       : '<div class="empty"><strong>아직 할 일이 없어요</strong>엄마 모드에서 습관을 추가해 주세요!</div>') +
     '<button class="claim-btn ' + (claimed ? 'is-claimed' : (complete ? 'is-ready' : '')) + '" data-claim="habit" type="button" ' + (claimed || !complete ? 'disabled' : '') + '>' +
-      (claimed ? '오늘 포켓볼 받았어요 ✓' : '포켓볼 1개 받기') +
+      (claimed ? '오늘 몬스터볼 받았어요 ✓' : '몬스터볼 1개 받기') +
     '</button>' +
-    '<p class="hint-center">' + (claimed ? '내일 또 만나요! 🌙' : (complete ? '모두 체크했어요! 포켓볼을 받아 보세요 🎁' : '모두 체크하면 포켓볼이 나와요!')) + '</p>' +
+    '<p class="hint-center">' + (claimed ? '내일 또 만나요! 🌙' : (complete ? '모두 체크했어요! 몬스터볼을 받아 보세요 🎁' : '모두 체크하면 몬스터볼이 나와요!')) + '</p>' +
   '</div>';
 }
 
@@ -411,13 +411,13 @@ function readingCardHTML() {
   ).join('');
   return '<div class="card">' +
     '<div class="card-head"><h2>📖 독서 보너스</h2><span class="count-pill">' + done + ' / ' + items.length + '</span></div>' +
-    '<p class="card-sub">책을 스스로 읽으면 보너스 포켓볼을 받아요.</p>' +
+    '<p class="card-sub">책을 스스로 읽으면 보너스 몬스터볼을 받아요.</p>' +
     (items.length ? '<ul class="check-list">' + rows + '</ul>'
       : '<div class="empty"><strong>아직 책 목록이 없어요</strong>엄마 모드에서 독서 항목을 추가해 주세요!</div>') +
     '<button class="claim-btn ' + (claimed ? 'is-claimed' : (complete ? 'is-ready' : '')) + '" data-claim="reading" type="button" ' + (claimed || !complete ? 'disabled' : '') + '>' +
-      (claimed ? '오늘 보너스 받았어요 ✓' : '보너스 포켓볼 1개 받기') +
+      (claimed ? '오늘 보너스 받았어요 ✓' : '보너스 몬스터볼 1개 받기') +
     '</button>' +
-    '<p class="hint-center">' + (claimed ? '책 읽기 완료! 내일 또 읽어요 🌙' : (complete ? '한 권 읽었어요! 보너스 포켓볼을 받아요 🎁' : '한 권 읽으면 보너스 포켓볼이 나와요!')) + '</p>' +
+    '<p class="hint-center">' + (claimed ? '책 읽기 완료! 내일 또 읽어요 🌙' : (complete ? '한 권 읽었어요! 보너스 몬스터볼을 받아요 🎁' : '한 권 읽으면 보너스 몬스터볼이 나와요!')) + '</p>' +
   '</div>';
 }
 
@@ -429,24 +429,24 @@ function giftCardHTML() {
     const when = new Date(r.at || Date.now());
     return '<div class="recent-item">' +
       '<img src="' + artwork(d.n) + '" alt="' + esc(d.name) + '" loading="lazy" onerror="window.imgFallback(this)">' +
-      '<div><strong>' + esc(d.name) + '</strong><span>' + (when.getMonth() + 1) + '월 ' + when.getDate() + '일 · ' + (r.evolved ? '진화!' : r.gift ? '엄마 선물' : '포켓볼') + '</span></div>' +
+      '<div><strong>' + esc(d.name) + '</strong><span>' + (when.getMonth() + 1) + '월 ' + when.getDate() + '일 · ' + (r.evolved ? '진화!' : r.gift ? '엄마 선물' : '몬스터볼') + '</span></div>' +
       (r.isNew ? '<span class="new-tag">NEW</span>' : '') +
     '</div>';
   }).join('') + '</div>' : '';
 
   return '<div class="card">' +
-    '<div class="card-head"><h2>🔴 포켓볼·선물</h2><span class="count-pill">🔴 ' + state.balls + '개</span></div>' +
-    '<p class="card-sub">포켓볼을 열면 새로운 친구를 만날 수 있어요!</p>' +
+    '<div class="card-head"><h2>🔴 몬스터볼·선물</h2><span class="count-pill">🔴 ' + state.balls + '개</span></div>' +
+    '<p class="card-sub">몬스터볼을 열면 새로운 친구를 만날 수 있어요!</p>' +
     '<div class="gift-hero">' +
-      '<div class="gift-counter">🔴 나의 포켓볼 <b>' + state.balls + '</b>개</div>' +
+      '<div class="gift-counter">🔴 나의 몬스터볼 <b>' + state.balls + '</b>개</div>' +
       '<div class="ball-stage"><div class="ball-big" aria-hidden="true"><div class="ball-big__btn"></div></div></div>' +
       '<div class="gift-actions">' +
         '<button class="claim-btn ' + (state.balls > 0 ? 'is-ready' : '') + '" data-open="ball" type="button" ' + (state.balls > 0 ? '' : 'disabled') + '>' +
-          (state.balls > 0 ? '포켓볼 열기!' : '포켓볼이 없어요') +
+          (state.balls > 0 ? '몬스터볼 열기!' : '몬스터볼이 없어요') +
         '</button>' +
       '</div>' +
       '<div class="gift-meta"><span class="mini-chip">🍬 진화 사탕 ' + state.candy + '</span><span class="mini-chip">🍓 열매 ' + state.berries + '</span><span class="mini-chip">🎁 받은 선물 ' + state.opens + '번</span></div>' +
-      '<p class="pity">' + (state.pity >= 5 ? '🌈 전설의 기운이 모이고 있어요! ' + left + '번째 포켓볼엔 전설이 와요!' : '새 친구가 나올까요? 두근두근!') + '</p>' +
+      '<p class="pity">' + (state.pity >= 5 ? '🌈 전설의 기운이 모이고 있어요! ' + left + '번째 몬스터볼엔 전설이 와요!' : '새 친구가 나올까요? 두근두근!') + '</p>' +
     '</div>' +
   '</div>' +
   (recentHTML ? '<div class="card"><div class="card-head"><h2>🍀 최근에 만난 친구</h2></div>' + recentHTML + '</div>' : '');
@@ -476,7 +476,7 @@ function claimReward(type) {
     save();
     renderStats(); renderHomework();
     confetti(22);
-    toast('🔴 포켓볼 1개를 받았어요!');
+    toast('🔴 몬스터볼 1개를 받았어요!');
   } else if (type === 'reading') {
     if (rec.readingClaimed || !readingComplete()) return;
     rec.readingClaimed = true;
@@ -484,15 +484,15 @@ function claimReward(type) {
     save();
     renderStats(); renderHomework();
     confetti(22);
-    toast('📖 보너스 포켓볼 1개를 받았어요!');
+    toast('📖 보너스 몬스터볼 1개를 받았어요!');
   }
 }
 
 /* =========================================================
-   포켓볼 열기
+   몬스터볼 열기
    ========================================================= */
 function openPokeball() {
-  if (state.balls < 1) { toast('포켓볼이 없어요! 숙제를 다 하면 받을 수 있어요 🔴'); return; }
+  if (state.balls < 1) { toast('몬스터볼이 없어요! 숙제를 다 하면 받을 수 있어요 🔴'); return; }
   state.balls -= 1;
   const result = drawPokemon();
   save();
@@ -544,7 +544,7 @@ function drawPokemon() {
 function showOpenModal(res) {
   openModal(
     '<div class="open-stage" id="open-stage"><div class="ball-big open-ball" id="open-ball"><div class="ball-big__btn"></div></div></div>' +
-    '<p class="open-title" id="open-title">포켓볼이 흔들흔들…</p>' +
+    '<p class="open-title" id="open-title">몬스터볼이 흔들흔들…</p>' +
     '<p class="open-sub" id="open-sub">어떤 친구가 나올까요?</p>' +
     '<div id="open-reveal" hidden></div>',
     'open-modal', { closable: true, hideClose: true }
@@ -610,7 +610,7 @@ function playgroundHTML() {
     '</button>';
   }).join('');
   const empty = placed.length === 0
-    ? '<div class="stage-empty"><div><img src="assets/ball.svg" alt=""><span>아직 놀이터에 친구가 없어요.<br>포켓볼을 열어 친구를 초대해 보세요!</span></div></div>'
+    ? '<div class="stage-empty"><div><img src="assets/ball.svg" alt=""><span>아직 놀이터에 친구가 없어요.<br>몬스터볼을 열어 친구를 초대해 보세요!</span></div></div>'
     : '';
 
   return '<div class="card playground-card">' +
@@ -690,7 +690,7 @@ function openPokemonModal(id) {
   const d = dexOf(id);
   if (!d) return;
   if (!state.registered[id]) {
-    toast('아직 만나지 못한 친구예요! 포켓볼을 열어 보세요 🔴');
+    toast('아직 만나지 못한 친구예요! 몬스터볼을 열어 보세요 🔴');
     return;
   }
   const mons = ownedOf(id);
@@ -913,7 +913,7 @@ function renderEvolve() {
     '<div class="card">' +
       '<div class="card-head"><h2>✨ 진화할 수 있는 친구</h2><span class="count-pill">사탕 ' + state.candy + '개</span></div>' +
       '<p class="card-sub">사탕을 쓰면 더 멋진 모습으로 변신해요!</p>' +
-      (rows || '<div class="empty"><strong>아직 진화할 수 있는 친구가 없어요</strong>포켓볼에서 같은 친구를 만나면 사탕을 받아요. 엄마 모드에서도 선물할 수 있어요!</div>') +
+      (rows || '<div class="empty"><strong>아직 진화할 수 있는 친구가 없어요</strong>몬스터볼에서 같은 친구를 만나면 사탕을 받아요. 엄마 모드에서도 선물할 수 있어요!</div>') +
     '</div>' +
     '<div class="card">' +
       '<div class="card-head"><h2>🗺️ 진화 순서표</h2></div>' +
@@ -993,7 +993,7 @@ function renderBattle() {
   if (!state.pokemons.length) {
     view.innerHTML = '<div class="card">' +
       '<div class="card-head"><h2>⚔️ 야생 포켓몬 배틀</h2></div>' +
-      '<div class="empty"><strong>아직 함께 싸울 친구가 없어요</strong>포켓볼을 열어 친구를 만나면 배틀할 수 있어요!</div>' +
+      '<div class="empty"><strong>아직 함께 싸울 친구가 없어요</strong>몬스터볼을 열어 친구를 만나면 배틀할 수 있어요!</div>' +
       '<button class="primary-btn" data-goto="homework" type="button" style="margin-top:12px">숙제 하러 가기</button>' +
     '</div>';
     return;
@@ -1190,7 +1190,7 @@ function momPraiseHTML() {
     '<h3>🎁 칭찬 보너스</h3>' +
     '<p class="mom-help">다미가 스스로 잘했을 때 바로 선물해 주세요. 누르면 바로 지급돼요.</p>' +
     '<div class="praise-grid">' +
-      '<button class="praise-btn" data-praise="ball" type="button"><b>🔴</b>포켓볼 +1</button>' +
+      '<button class="praise-btn" data-praise="ball" type="button"><b>🔴</b>몬스터볼 +1</button>' +
       '<button class="praise-btn" data-praise="candy" type="button"><b>🍬</b>사탕 +1</button>' +
       '<button class="praise-btn" data-praise="berry" type="button"><b>🍓</b>열매 +5</button>' +
     '</div>' +
@@ -1227,7 +1227,7 @@ function momItemHTML(type, it) {
 function momTodoHTML() {
   return '<div class="mom-section">' +
     '<h3>🧼 매일 습관</h3>' +
-    '<p class="mom-help">체크리스트 항목을 더하거나 바꿀 수 있어요. 모두 체크하면 포켓볼 1개!</p>' +
+    '<p class="mom-help">체크리스트 항목을 더하거나 바꿀 수 있어요. 모두 체크하면 몬스터볼 1개!</p>' +
     (state.habits.map((it) => momItemHTML('habit', it)).join('') || '<div class="empty">항목이 없어요</div>') +
     '<div class="mom-add" data-add="habit">' +
       '<input class="add-emoji" maxlength="4" placeholder="🧸" aria-label="이모지">' +
@@ -1238,7 +1238,7 @@ function momTodoHTML() {
   '</div>' +
   '<div class="mom-section">' +
     '<h3>📖 독서 보너스</h3>' +
-    '<p class="mom-help">책 목록을 추가하거나 바꿀 수 있어요. 모두 체크하면 보너스 포켓볼!</p>' +
+    '<p class="mom-help">책 목록을 추가하거나 바꿀 수 있어요. 모두 체크하면 보너스 몬스터볼!</p>' +
     (state.reading.map((it) => momItemHTML('reading', it)).join('') || '<div class="empty">항목이 없어요</div>') +
     '<div class="mom-add" data-add="reading">' +
       '<input class="add-emoji" maxlength="4" placeholder="📚" aria-label="이모지">' +
@@ -1312,7 +1312,7 @@ function momSettingsHTML() {
   '</div>' +
   '<div class="mom-section">' +
     '<h3>🧹 오늘 기록 초기화</h3>' +
-    '<p class="mom-help">오늘 체크한 습관·독서와 받은 포켓볼 기록만 지워요. 모은 포켓몬은 그대로예요.</p>' +
+    '<p class="mom-help">오늘 체크한 습관·독서와 받은 몬스터볼 기록만 지워요. 모은 포켓몬은 그대로예요.</p>' +
     '<button class="ghost-btn" data-reset-today type="button" style="color:#B25540;background:#FBE7E2">오늘 기록 초기화</button>' +
   '</div>' +
   '<div class="mom-section">' +
@@ -1322,7 +1322,7 @@ function momSettingsHTML() {
 }
 
 function praise(kind) {
-  if (kind === 'ball') { state.balls += 1; toast('🔴 포켓볼 +1 선물!'); }
+  if (kind === 'ball') { state.balls += 1; toast('🔴 몬스터볼 +1 선물!'); }
   else if (kind === 'candy') { state.candy += 1; toast('🍬 진화 사탕 +1 선물!'); }
   else if (kind === 'berry') { state.berries += 5; toast('🍓 열매 +5 선물!'); }
   else return;
@@ -1581,12 +1581,12 @@ function openHelp() {
     '<p class="modal__sub">다미와 엄마를 위한 안내서</p>' +
     '<div class="help-body">' +
       '<h3>🧼 1. 매일 습관 체크</h3>' +
-      '<p>숙제 탭에서 <b>손씻기·양말과 옷정리·가방정리</b>를 하나씩 눌러 체크해요. 3개를 모두 체크하면 <b>포켓볼 1개 받기</b> 버튼이 주황색으로 켜져요. 누르면 그날 포켓볼을 받을 수 있어요. (하루 1번)</p>' +
+      '<p>숙제 탭에서 <b>손씻기·양말과 옷정리·가방정리</b>를 하나씩 눌러 체크해요. 3개를 모두 체크하면 <b>몬스터볼 1개 받기</b> 버튼이 주황색으로 켜져요. 누르면 그날 몬스터볼을 받을 수 있어요. (하루 1번)</p>' +
       '<h3>📖 2. 독서 보너스</h3>' +
-      '<p><b>한글책 1권 혼자읽기</b>를 체크하면 <b>보너스 포켓볼 1개</b>를 더 받을 수 있어요. 습관 포켓볼과 합치면 하루 최대 2개!</p>' +
-      '<h3>🔴 3. 포켓볼 열기</h3>' +
-      '<p>포켓볼·선물 탭에서 <b>포켓볼 열기!</b>를 누르면 포켓볼이 흔들흔들… 하고 새로운 친구가 나와요. 새 친구는 도감에 등록되고 놀이터에 나와요.</p>' +
-      '<p>이미 만난 친구가 또 나오면 <b>🍬 진화 사탕 +1</b>과 <b>🍓 열매 +3</b>을 받아요. 전설 포켓몬은 아주 가끔 나오고, 10번째 포켓볼에는 꼭 한 번 만날 수 있어요! 🌈</p>' +
+      '<p><b>한글책 1권 혼자읽기</b>를 체크하면 <b>보너스 몬스터볼 1개</b>를 더 받을 수 있어요. 습관 몬스터볼과 합치면 하루 최대 2개!</p>' +
+      '<h3>🔴 3. 몬스터볼 열기</h3>' +
+      '<p>몬스터볼·선물 탭에서 <b>몬스터볼 열기!</b>를 누르면 몬스터볼이 흔들흔들… 하고 새로운 친구가 나와요. 새 친구는 도감에 등록되고 놀이터에 나와요.</p>' +
+      '<p>이미 만난 친구가 또 나오면 <b>🍬 진화 사탕 +1</b>과 <b>🍓 열매 +3</b>을 받아요. 전설 포켓몬은 아주 가끔 나오고, 10번째 몬스터볼에는 꼭 한 번 만날 수 있어요! 🌈</p>' +
       '<h3>📖 4. 도감과 놀이터</h3>' +
       '<p>도감 탭 위쪽 <b>놀이터</b>에서 모은 친구들이 놀고 있어요. 배경은 <b>놀이동산·동네 놀이터·숲속 비밀기지·축구장</b> 4가지로 바꿀 수 있어요.</p>' +
       '<p>포켓몬을 누르면 말풍선 대사가 나오고, 아래에서 <b>👋 쓰다듬기</b>(친밀도 +1), <b>🍓 열매 주기</b>(친밀도 +5), <b>🔴 볼에 넣기</b>를 할 수 있어요. 친밀도가 Lv.20이 되면 MAX!</p>' +
@@ -1598,7 +1598,7 @@ function openHelp() {
       '<h3>🔒 7. 엄마 모드</h3>' +
       '<p>오른쪽 위 <b>🔒 엄마</b>를 누르고 비밀번호 <b>1207</b>을 누르면 열려요.</p>' +
       '<ul>' +
-        '<li><b>선물</b>: 포켓볼 +1, 진화 사탕 +1, 열매 +5를 바로 지급</li>' +
+        '<li><b>선물</b>: 몬스터볼 +1, 진화 사탕 +1, 열매 +5를 바로 지급</li>' +
         '<li><b>할 일</b>: 습관·독서 항목 추가 / 수정 / 삭제</li>' +
         '<li><b>포켓몬</b>: 원하는 포켓몬 선물, 새 포켓몬 직접 추가(번호·이름·등급)</li>' +
         '<li><b>설정</b>: 비밀번호 변경, 오늘 기록 초기화</li>' +
@@ -1782,7 +1782,7 @@ function init() {
   const fresh = !localStorage.getItem(LS_KEY);
   if (fresh) {
     save();
-    setTimeout(() => toast('🔴 첫 포켓볼 1개가 있어요! 숙제를 하면 더 받을 수 있어요'), 700);
+    setTimeout(() => toast('🔴 첫 몬스터볼 1개가 있어요! 숙제를 하면 더 받을 수 있어요'), 700);
   }
 
   let curDay = dk(new Date());
