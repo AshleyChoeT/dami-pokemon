@@ -876,13 +876,14 @@ img.is-fallback{opacity:.55}
   .check-text strong{font-size:14px}
   .check-text span{font-size:11.5px}
   .claim-btn{padding:14px;font-size:14px;border-radius:15px}
-  .today-card{padding:14px}
-  .today-card .card-sub{margin-bottom:10px}
-  .today-section .check-list{gap:8px}
-  .today-section--bonus{padding:10px 11px 2px;margin-top:10px;border-radius:15px}
+  .today-card{padding:12px 14px 14px}
+  .today-card .card-sub{margin-bottom:8px}
+  .today-section .check-list{gap:7px}
+  .today-section--bonus{padding:10px 11px 2px;margin-top:8px;border-radius:15px}
   .bonus-title{font-size:15px}
   .bonus-count{font-size:11px;padding:3px 9px}
-  .today-section--bonus .card-sub{font-size:11.5px;margin-bottom:6px}
+  .today-section--bonus .card-sub{display:none}
+  .today-card .hint-center{margin-top:8px}
   .today-section--bonus .claim-btn{padding:12px;font-size:13.5px}
   .today-section--bonus .check-item{padding:10px 11px}
   .check-list--bonus{margin-bottom:8px}
