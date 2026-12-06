@@ -226,7 +226,6 @@ function save() {
    ========================================================= */
 const ui = {
   tab: 'homework',
-  hwSeg: 'habits',
   dexFilter: 'all',
   selUid: null,
   calY: null,
@@ -358,67 +357,64 @@ function renderAll() { renderTodayLine(); renderStats(); renderTab(); }
 /* =========================================================
    숙제 탭
    ========================================================= */
-function segBtn(key, label) {
-  return '<button class="seg ' + (ui.hwSeg === key ? 'is-active' : '') + '" data-seg="' + key + '" type="button">' + label + '</button>';
+function checkRowHTML(it, checked) {
+  return '<li><button class="check-item ' + (checked ? 'done' : '') + '" data-check="' + esc(it.id) + '" type="button">' +
+    '<span class="tick">✓</span>' +
+    '<span class="check-text"><strong>' + esc(it.emoji) + ' ' + esc(it.name) + '</strong><span>' + esc(it.desc) + '</span></span>' +
+  '</button></li>';
 }
 
+/* 첫 화면: 매일 습관 3개 + 독서 보너스를 한 카드 안에 함께 보여 줍니다. */
 function renderHomework() {
   const view = $('#view-homework');
   if (!view) return;
   view.innerHTML =
-    '<div class="segmented">' +
-      segBtn('habits', '🧼 매일 습관') +
-      segBtn('reading', '📖 독서 보너스') +
-      segBtn('gift', '🔴 몬스터볼·선물') +
+    '<div class="card today-card">' +
+      habitsSectionHTML() +
+      readingSectionHTML() +
     '</div>' +
-    (ui.hwSeg === 'habits' ? habitsCardHTML() : ui.hwSeg === 'reading' ? readingCardHTML() : giftCardHTML());
+    giftCardHTML();
 }
 
-function habitsCardHTML() {
+function habitsSectionHTML() {
   const rec = dayRec();
   const items = state.habits;
   const done = habitsDone();
   const complete = habitsComplete();
   const claimed = !!rec.habitClaimed;
-  const rows = items.map((it) =>
-    '<li><button class="check-item ' + (rec.habits[it.id] ? 'done' : '') + '" data-check="' + esc(it.id) + '" type="button">' +
-      '<span class="tick">✓</span>' +
-      '<span class="check-text"><strong>' + esc(it.emoji) + ' ' + esc(it.name) + '</strong><span>' + esc(it.desc) + '</span></span>' +
-    '</button></li>'
-  ).join('');
-  return '<div class="card">' +
-    '<div class="card-head"><h2>🧼 매일 습관</h2><span class="count-pill">' + done + ' / ' + items.length + '</span></div>' +
+  const rows = items.map((it) => checkRowHTML(it, rec.habits[it.id])).join('');
+  return '<div class="today-section">' +
+    '<div class="card-head"><h2>🧼 오늘 할 일</h2><span class="count-pill">' + done + ' / ' + items.length + '</span></div>' +
     '<p class="card-sub">매일매일 스스로 해 보는 습관이에요.</p>' +
     (items.length ? '<ul class="check-list">' + rows + '</ul>'
       : '<div class="empty"><strong>아직 할 일이 없어요</strong>엄마 모드에서 습관을 추가해 주세요!</div>') +
     '<button class="claim-btn ' + (claimed ? 'is-claimed' : (complete ? 'is-ready' : '')) + '" data-claim="habit" type="button" ' + (claimed || !complete ? 'disabled' : '') + '>' +
       (claimed ? '오늘 몬스터볼 받았어요 ✓' : '몬스터볼 1개 받기') +
     '</button>' +
-    '<p class="hint-center">' + (claimed ? '내일 또 만나요! 🌙' : (complete ? '모두 체크했어요! 몬스터볼을 받아 보세요 🎁' : '모두 체크하면 몬스터볼이 나와요!')) + '</p>' +
+    (claimed || complete
+      ? '<p class="hint-center">' + (claimed ? '내일 또 만나요! 🌙' : '모두 체크했어요! 몬스터볼을 받아 보세요 🎁') + '</p>'
+      : '') +
   '</div>';
 }
 
-function readingCardHTML() {
+function readingSectionHTML() {
   const rec = dayRec();
   const items = state.reading;
   const done = readingDone();
   const complete = readingComplete();
   const claimed = !!rec.readingClaimed;
-  const rows = items.map((it) =>
-    '<li><button class="check-item ' + (rec.reading[it.id] ? 'done' : '') + '" data-check="' + esc(it.id) + '" type="button">' +
-      '<span class="tick">✓</span>' +
-      '<span class="check-text"><strong>' + esc(it.emoji) + ' ' + esc(it.name) + '</strong><span>' + esc(it.desc) + '</span></span>' +
-    '</button></li>'
-  ).join('');
-  return '<div class="card">' +
-    '<div class="card-head"><h2>📖 독서 보너스</h2><span class="count-pill">' + done + ' / ' + items.length + '</span></div>' +
+  const rows = items.map((it) => checkRowHTML(it, rec.reading[it.id])).join('');
+  return '<div class="today-section today-section--bonus">' +
+    '<div class="bonus-head"><h2 class="bonus-title">📖 보너스 · 책 읽기</h2><span class="bonus-count">' + done + ' / ' + items.length + '</span></div>' +
     '<p class="card-sub">책을 스스로 읽으면 보너스 몬스터볼을 받아요.</p>' +
-    (items.length ? '<ul class="check-list">' + rows + '</ul>'
+    (items.length ? '<ul class="check-list check-list--bonus">' + rows + '</ul>'
       : '<div class="empty"><strong>아직 책 목록이 없어요</strong>엄마 모드에서 독서 항목을 추가해 주세요!</div>') +
     '<button class="claim-btn ' + (claimed ? 'is-claimed' : (complete ? 'is-ready' : '')) + '" data-claim="reading" type="button" ' + (claimed || !complete ? 'disabled' : '') + '>' +
       (claimed ? '오늘 보너스 받았어요 ✓' : '보너스 몬스터볼 1개 받기') +
     '</button>' +
-    '<p class="hint-center">' + (claimed ? '책 읽기 완료! 내일 또 읽어요 🌙' : (complete ? '한 권 읽었어요! 보너스 몬스터볼을 받아요 🎁' : '한 권 읽으면 보너스 몬스터볼이 나와요!')) + '</p>' +
+    (claimed || complete
+      ? '<p class="hint-center">' + (claimed ? '책 읽기 완료! 내일 또 읽어요 🌙' : '한 권 읽었어요! 보너스 몬스터볼을 받아요 🎁') + '</p>'
+      : '') +
   '</div>';
 }
 
@@ -461,7 +457,7 @@ function toggleCheck(id) {
   if (!isHabit && !state.reading.some((i) => i.id === id)) return;
   bucket[id] = !bucket[id];
   save();
-  if (ui.hwSeg === 'habits' || ui.hwSeg === 'reading') renderHomework();
+  if (ui.tab === 'homework') renderHomework();
   if (bucket[id]) {
     const el = $('[data-check="' + id + '"]');
     if (el) el.classList.add('done');
@@ -1808,9 +1804,9 @@ function openHelp() {
       '<h3>🧼 1. 매일 습관 체크</h3>' +
       '<p>숙제 탭에서 <b>손씻기·양말과 옷정리·가방정리</b>를 하나씩 눌러 체크해요. 3개를 모두 체크하면 <b>몬스터볼 1개 받기</b> 버튼이 주황색으로 켜져요. 누르면 그날 몬스터볼을 받을 수 있어요. (하루 1번)</p>' +
       '<h3>📖 2. 독서 보너스</h3>' +
-      '<p><b>한글책 1권 혼자읽기</b>를 체크하면 <b>보너스 몬스터볼 1개</b>를 더 받을 수 있어요. 습관 몬스터볼과 합치면 하루 최대 2개!</p>' +
+      '<p>첫 화면 습관 목록 바로 아래 <b>보너스 · 책 읽기</b>에서 <b>한글책 1권 혼자읽기</b>를 체크하면 <b>보너스 몬스터볼 1개</b>를 더 받을 수 있어요. 습관 몬스터볼과 합치면 하루 최대 2개!</p>' +
       '<h3>🔴 3. 몬스터볼 열기</h3>' +
-      '<p>몬스터볼·선물 탭에서 <b>몬스터볼 열기!</b>를 누르면 몬스터볼이 흔들흔들… 하고 새로운 친구가 나와요. 새 친구는 도감에 등록되고 놀이터에 나와요.</p>' +
+      '<p>몬스터볼·선물 카드에서 <b>몬스터볼 열기!</b>를 누르면 몬스터볼이 흔들흔들… 하고 새로운 친구가 나와요. 새 친구는 도감에 등록되고 놀이터에 나와요.</p>' +
       '<p>이미 만난 친구가 또 나오면 <b>🍬 진화 사탕 +1</b>과 <b>🍓 열매 +3</b>을 받아요. 전설 포켓몬은 아주 가끔 나오고, 10번째 몬스터볼에는 꼭 한 번 만날 수 있어요! 🌈</p>' +
       '<h3>📖 4. 도감과 놀이터</h3>' +
       '<p>도감 탭 위쪽 <b>놀이터</b>에서 모은 친구들이 놀고 있어요. 걸어다니다가 뛰기도 하고, 데굴데굴 구르고 점프도 해요. 배경은 <b>놀이동산·동네 놀이터·숲속 비밀기지·축구장</b> 4가지로 바꿀 수 있어요.</p>' +
@@ -1883,8 +1879,6 @@ function handleClick(e) {
   if (momBody && handleMomClick(e, t)) return;
 
   /* 숙제 */
-  const seg = t.closest('.seg[data-seg]');
-  if (seg) { ui.hwSeg = seg.dataset.seg; renderHomework(); return; }
   const chk = t.closest('[data-check]');
   if (chk) { toggleCheck(chk.dataset.check); return; }
   const claim = t.closest('[data-claim]');
