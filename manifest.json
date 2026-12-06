@@ -1,0 +1,19 @@
+{
+  "name": "다미의 포켓몬 도감",
+  "short_name": "다미 도감",
+  "description": "매일 습관을 체크하고 포켓볼을 열어 포켓몬을 모아요!",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FDF8EE",
+  "theme_color": "#FDF8EE",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
