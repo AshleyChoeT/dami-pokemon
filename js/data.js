@@ -176,6 +176,10 @@ const DEFAULT_READING = [
   { id: 'r1', emoji: '📖', name: '한글책 1권 혼자읽기', desc: '소리 내어 읽어보기' },
 ];
 
+const DEFAULT_CRAFT = [
+  { id: 'b1', emoji: '⛵', name: '색종이로 배 접기', desc: '색종이 한 장으로 척척!' },
+];
+
 /* 말풍선 대사 */
 const HELLO_LINES = [
   '안녕! 나는 {name}야!',

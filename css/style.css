@@ -215,6 +215,18 @@ ul{padding:0;list-style:none}
 .check-list--bonus .check-item{background:#FFFDF8;border-color:#F0DCB8}
 .today-section--bonus .claim-btn{padding:14px;font-size:14.5px;border-radius:15px}
 .today-section--bonus .hint-center{margin-top:8px;font-size:11.5px;color:#A98A5F}
+/* ⛵ 종이접기 보너스 — 책 읽기와 나란히 보이는 세 번째 몬스터볼 */
+.today-section--craft{
+  background:linear-gradient(180deg,#EDF7F0 0%,#FCFFFD 100%);
+  border-color:#BFE0CC;
+}
+.today-section--craft .bonus-title{color:#2E7D5F}
+.today-section--craft .bonus-count{background:#D8EEE1;color:#2E7D5F}
+.today-section--craft .card-sub{color:#6E9C84}
+.today-section--craft .check-list--bonus .check-item{background:#FDFFFE;border-color:#D4EADC}
+.today-section--craft .hint-center{color:#6E9C84}
+.today-balls{margin-top:14px;font-size:12.5px;font-weight:800;color:#9A5F1B}
+.today-balls b{color:#C4472F}
 
 /* empty state */
 .empty{

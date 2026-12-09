@@ -48,9 +48,10 @@ function defaultState() {
     berries: 5,
     registered: {},     /* { [번호]: { date, count } } */
     pokemons: [],       /* [{ uid, id, intimacy, slot }] */
-    days: {},           /* { 'YYYY-MM-DD': { habits:{}, reading:{}, habitClaimed, readingClaimed } } */
+    days: {},           /* { 'YYYY-MM-DD': { habits:{}, reading:{}, craft:{}, habitClaimed, readingClaimed, craftClaimed } } */
     habits: DEFAULT_HABITS.map((i) => ({ ...i })),
     reading: DEFAULT_READING.map((i) => ({ ...i })),
+    craft: DEFAULT_CRAFT.map((i) => ({ ...i })),
     customPokemon: [],  /* [{ id, name, rarity, addedAt }] */
     pity: 0,
     pin: '9999',
@@ -78,7 +79,7 @@ function normalizeState(raw) {
     losses: num(raw.battle && raw.battle.losses, 0),
   };
 
-  const cleanItems = (arr, fallback, prefix) => {
+  const cleanItems = (arr, fallback, prefix, defEmoji) => {
     if (!Array.isArray(arr) || !arr.length) return fallback;
     const seen = new Set();
     const items = [];
@@ -89,7 +90,7 @@ function normalizeState(raw) {
       seen.add(id);
       items.push({
         id,
-        emoji: String(it.emoji || (prefix === 'h' ? '✅' : '📖')).slice(0, 4),
+        emoji: String(it.emoji || defEmoji || (prefix === 'h' ? '✅' : '📖')).slice(0, 4),
         name: String(it.name).slice(0, 20),
         desc: String(it.desc || '').slice(0, 30),
       });
@@ -98,6 +99,8 @@ function normalizeState(raw) {
   };
   out.habits = cleanItems(raw.habits, base.habits, 'h');
   out.reading = cleanItems(raw.reading, base.reading, 'r');
+  /* 종이접기 보너스는 나중에 추가된 항목 — 예전 저장 파일에는 없으니 기본값으로 채워요 */
+  out.craft = cleanItems(raw.craft, base.craft, 'b', '⛵');
 
   /* 커스텀 포켓몬: 기본 도감과 번호가 겹치지 않게 */
   const builtInIds = new Set(POKEMON.map((p) => p.n));
@@ -165,8 +168,10 @@ function normalizeState(raw) {
     if (!d || typeof d !== 'object') { delete out.days[k]; return; }
     d.habits = (d.habits && typeof d.habits === 'object') ? d.habits : {};
     d.reading = (d.reading && typeof d.reading === 'object') ? d.reading : {};
+    d.craft = (d.craft && typeof d.craft === 'object') ? d.craft : {};
     d.habitClaimed = !!d.habitClaimed;
     d.readingClaimed = !!d.readingClaimed;
+    d.craftClaimed = !!d.craftClaimed;
   });
 
   out.recent = Array.isArray(raw.recent)
@@ -240,16 +245,25 @@ const ui = {
    ========================================================= */
 function dayRec(key) {
   const k = key || dk(new Date());
-  if (!state.days[k]) state.days[k] = { habits: {}, reading: {}, habitClaimed: false, readingClaimed: false };
+  if (!state.days[k]) state.days[k] = { habits: {}, reading: {}, craft: {}, habitClaimed: false, readingClaimed: false, craftClaimed: false };
   const rec = state.days[k];
   rec.habits = rec.habits || {};
   rec.reading = rec.reading || {};
+  rec.craft = rec.craft || {};
   return rec;
 }
 function habitsDone() { const rec = dayRec(); return state.habits.filter((i) => rec.habits[i.id]).length; }
 function readingDone() { const rec = dayRec(); return state.reading.filter((i) => rec.reading[i.id]).length; }
 function habitsComplete() { const rec = dayRec(); return state.habits.length > 0 && state.habits.every((i) => rec.habits[i.id]); }
 function readingComplete() { const rec = dayRec(); return state.reading.length > 0 && state.reading.every((i) => rec.reading[i.id]); }
+function craftDone() { const rec = dayRec(); return state.craft.filter((i) => rec.craft[i.id]).length; }
+function craftComplete() { const rec = dayRec(); return state.craft.length > 0 && state.craft.every((i) => rec.craft[i.id]); }
+/* 오늘 보너스까지 합쳐 받은 몬스터볼 수 (하루 최대 3개) */
+function ballsClaimedToday() {
+  const rec = dayRec();
+  return (rec.habitClaimed ? 1 : 0) + (rec.readingClaimed ? 1 : 0) + (rec.craftClaimed ? 1 : 0);
+}
+const MAX_BALLS_PER_DAY = 3;
 function collectedCount() { return getDex().filter((d) => state.registered[d.n]).length; }
 function ownedOf(id) { return state.pokemons.filter((p) => p.id === Number(id)); }
 function selectedMon() { return state.pokemons.find((p) => p.uid === ui.selUid) || null; }
@@ -372,6 +386,8 @@ function renderHomework() {
     '<div class="card today-card">' +
       habitsSectionHTML() +
       readingSectionHTML() +
+      craftSectionHTML() +
+      dailyBallHTML() +
     '</div>' +
     giftCardHTML();
 }
@@ -418,6 +434,38 @@ function readingSectionHTML() {
   '</div>';
 }
 
+function claimButtonHTML(claimed, complete, claimKey, claimedText, readyText) {
+  return '<button class="claim-btn ' + (claimed ? 'is-claimed' : (complete ? 'is-ready' : '')) + '" data-claim="' + claimKey + '" type="button" ' + (claimed || !complete ? 'disabled' : '') + '>' +
+    (claimed ? claimedText : readyText) +
+  '</button>';
+}
+
+/* 종이접기 보너스 — 책 읽기 바로 아래, 하루 세 번째 몬스터볼 */
+function craftSectionHTML() {
+  const rec = dayRec();
+  const items = state.craft;
+  const done = craftDone();
+  const complete = craftComplete();
+  const claimed = !!rec.craftClaimed;
+  const rows = items.map((it) => checkRowHTML(it, rec.craft[it.id])).join('');
+  return '<div class="today-section today-section--bonus today-section--craft">' +
+    '<div class="bonus-head"><h2 class="bonus-title">⛵ 보너스 · 종이접기</h2><span class="bonus-count">' + done + ' / ' + items.length + '</span></div>' +
+    '<p class="card-sub">색종이로 배를 접으면 보너스 몬스터볼을 받아요.</p>' +
+    (items.length ? '<ul class="check-list check-list--bonus">' + rows + '</ul>'
+      : '<div class="empty"><strong>아직 종이접기 항목이 없어요</strong>엄마 모드에서 항목을 추가해 주세요!</div>') +
+    claimButtonHTML(claimed, complete, 'craft', '오늘 보너스 받았어요 ✓', '보너스 몬스터볼 1개 받기') +
+    (claimed || complete
+      ? '<p class="hint-center">' + (claimed ? '종이접기 완료! 내일 또 접어요 🌙' : '배를 접었어요! 보너스 몬스터볼을 받아요 🎁') + '</p>'
+      : '') +
+  '</div>';
+}
+
+/* 오늘 몬스터볼 3개 중 몇 개 받았는지 */
+function dailyBallHTML() {
+  const got = ballsClaimedToday();
+  return '<p class="hint-center today-balls">🔴 오늘 몬스터볼 <b>' + got + '</b> / ' + MAX_BALLS_PER_DAY + '개 받았어요</p>';
+}
+
 function giftCardHTML() {
   const recent = state.recent.slice(0, 4);
   const left = 10 - state.pity;
@@ -450,11 +498,18 @@ function giftCardHTML() {
 }
 
 /* ---------- 숙제 동작 ---------- */
+function bucketKeyOf(id) {
+  if (state.habits.some((i) => i.id === id)) return 'habits';
+  if (state.reading.some((i) => i.id === id)) return 'reading';
+  if (state.craft.some((i) => i.id === id)) return 'craft';
+  return null;
+}
+
 function toggleCheck(id) {
   const rec = dayRec();
-  const isHabit = state.habits.some((i) => i.id === id);
-  const bucket = isHabit ? rec.habits : rec.reading;
-  if (!isHabit && !state.reading.some((i) => i.id === id)) return;
+  const key = bucketKeyOf(id);
+  if (!key) return;
+  const bucket = rec[key];
   bucket[id] = !bucket[id];
   save();
   if (ui.tab === 'homework') renderHomework();
@@ -482,6 +537,14 @@ function claimReward(type) {
     renderStats(); renderHomework();
     confetti(22);
     toast('📖 보너스 몬스터볼 1개를 받았어요!');
+  } else if (type === 'craft') {
+    if (rec.craftClaimed || !craftComplete()) return;
+    rec.craftClaimed = true;
+    state.balls += 1;
+    save();
+    renderStats(); renderHomework();
+    confetti(22);
+    toast('⛵ 종이접기 보너스 몬스터볼 1개를 받았어요!');
   }
 }
 
@@ -1029,7 +1092,7 @@ function renderCalendar() {
   const daysInMonth = new Date(y, m + 1, 0).getDate();
   const todayKey = dk(now);
   const cells = [];
-  let habitStamps = 0, readingStamps = 0;
+  let habitStamps = 0, readingStamps = 0, craftStamps = 0;
 
   for (let i = 0; i < firstDow; i++) cells.push('<div class="cal-day is-empty"></div>');
   for (let d = 1; d <= daysInMonth; d++) {
@@ -1040,11 +1103,13 @@ function renderCalendar() {
     const future = dateObj > todayDate();
     const hs = !!(rec && state.habits.length && state.habits.every((i) => rec.habits && rec.habits[i.id]));
     const rs = !!(rec && state.reading.length && state.reading.every((i) => rec.reading && rec.reading[i.id]));
+    const cs = !!(rec && state.craft.length && state.craft.every((i) => rec.craft && rec.craft[i.id]));
     if (hs) habitStamps++;
     if (rs) readingStamps++;
-    cells.push('<div class="cal-day ' + (dow === 0 ? 'sun' : dow === 6 ? 'sat' : '') + ' ' + (key === todayKey ? 'is-today' : '') + ' ' + (future ? 'is-future' : '') + ' ' + (hs || rs ? 'has-stamp' : '') + '" data-cal-day="' + key + '">' +
+    if (cs) craftStamps++;
+    cells.push('<div class="cal-day ' + (dow === 0 ? 'sun' : dow === 6 ? 'sat' : '') + ' ' + (key === todayKey ? 'is-today' : '') + ' ' + (future ? 'is-future' : '') + ' ' + (hs || rs || cs ? 'has-stamp' : '') + '" data-cal-day="' + key + '">' +
       '<span class="cal-day__num">' + d + '</span>' +
-      '<span class="cal-day__stamps">' + (hs ? '🧼' : '') + (rs ? '📖' : '') + '</span>' +
+      '<span class="cal-day__stamps">' + (hs ? '🧼' : '') + (rs ? '📖' : '') + (cs ? '⛵' : '') + '</span>' +
     '</div>');
   }
   const tail = (7 - ((firstDow + daysInMonth) % 7)) % 7;
@@ -1063,8 +1128,8 @@ function renderCalendar() {
       ['일', '월', '화', '수', '목', '금', '토'].map((d, i) => '<div class="cal-dow ' + (i === 0 ? 'sun' : i === 6 ? 'sat' : '') + '">' + d + '</div>').join('') +
       cells.join('') +
     '</div>' +
-    '<div class="cal-legend"><span>🧼 습관 모두 완료</span><span>📖 독서 완료</span></div>' +
-    '<div class="cal-summary"><span class="mini-chip">🧼 이번 달 습관 ' + habitStamps + '번</span><span class="mini-chip">📖 이번 달 독서 ' + readingStamps + '번</span></div>' +
+    '<div class="cal-legend"><span>🧼 습관 모두 완료</span><span>📖 독서 완료</span><span>⛵ 종이접기 완료</span></div>' +
+    '<div class="cal-summary"><span class="mini-chip">🧼 이번 달 습관 ' + habitStamps + '번</span><span class="mini-chip">📖 이번 달 독서 ' + readingStamps + '번</span><span class="mini-chip">⛵ 이번 달 종이접기 ' + craftStamps + '번</span></div>' +
     '<p class="hint-center">도장을 모아 보세요! 오늘 기록은 숙제 탭에서 체크해요.</p>' +
   '</div>';
 }
@@ -1074,9 +1139,10 @@ function calDayInfo(key) {
   if (!rec) { toast('이 날은 기록이 없어요'); return; }
   const h = state.habits.filter((i) => rec.habits && rec.habits[i.id]).length;
   const r = state.reading.filter((i) => rec.reading && rec.reading[i.id]).length;
-  if (!h && !r) { toast('이 날은 기록이 없어요'); return; }
+  const c = state.craft.filter((i) => rec.craft && rec.craft[i.id]).length;
+  if (!h && !r && !c) { toast('이 날은 기록이 없어요'); return; }
   const d = new Date(key.split('-')[0], Number(key.split('-')[1]) - 1, Number(key.split('-')[2]));
-  toast((d.getMonth() + 1) + '월 ' + d.getDate() + '일 · 습관 ' + h + '/' + state.habits.length + ' · 독서 ' + r + '/' + state.reading.length);
+  toast((d.getMonth() + 1) + '월 ' + d.getDate() + '일 · 습관 ' + h + '/' + state.habits.length + ' · 독서 ' + r + '/' + state.reading.length + ' · 종이접기 ' + c + '/' + state.craft.length);
 }
 
 /* =========================================================
@@ -1467,6 +1533,17 @@ function momTodoHTML() {
       '<input class="add-desc" placeholder="짧은 설명" maxlength="30" aria-label="설명">' +
       '<button data-add-item="reading" type="button">추가</button>' +
     '</div>' +
+  '</div>' +
+  '<div class="mom-section">' +
+    '<h3>⛵ 종이접기 보너스</h3>' +
+    '<p class="mom-help">만들기 항목을 추가하거나 바꿀 수 있어요. 모두 체크하면 보너스 몬스터볼! (하루 최대 3개)</p>' +
+    (state.craft.map((it) => momItemHTML('craft', it)).join('') || '<div class="empty">항목이 없어요</div>') +
+    '<div class="mom-add" data-add="craft">' +
+      '<input class="add-emoji" maxlength="4" placeholder="✂️" aria-label="이모지">' +
+      '<input class="add-name" placeholder="만들기 이름" maxlength="20" aria-label="이름">' +
+      '<input class="add-desc" placeholder="짧은 설명" maxlength="30" aria-label="설명">' +
+      '<button data-add-item="craft" type="button">추가</button>' +
+    '</div>' +
   '</div>';
 }
 
@@ -1533,7 +1610,7 @@ function momSettingsHTML() {
   '</div>' +
   '<div class="mom-section">' +
     '<h3>🧹 오늘 기록 초기화</h3>' +
-    '<p class="mom-help">오늘 체크한 습관·독서와 받은 몬스터볼 기록만 지워요. 모은 포켓몬은 그대로예요.</p>' +
+    '<p class="mom-help">오늘 체크한 습관·독서·종이접기와 받은 몬스터볼 기록만 지워요. 모은 포켓몬은 그대로예요.</p>' +
     '<button class="ghost-btn" data-reset-today type="button" style="color:#B25540;background:#FBE7E2">오늘 기록 초기화</button>' +
   '</div>' +
   '<div class="mom-section">' +
@@ -1554,10 +1631,19 @@ function praise(kind) {
   confetti(16);
 }
 
+function listOf(type) {
+  if (type === 'habit') return state.habits;
+  if (type === 'craft') return state.craft;
+  return state.reading;
+}
+function defaultEmojiOf(type) {
+  return type === 'habit' ? '✅' : type === 'craft' ? '⛵' : '📖';
+}
+
 function addTodo(type) {
   const wrap = $('.mom-add[data-add="' + type + '"]');
   if (!wrap) return;
-  const emoji = (wrap.querySelector('.add-emoji').value || '').trim() || (type === 'habit' ? '✅' : '📖');
+  const emoji = (wrap.querySelector('.add-emoji').value || '').trim() || defaultEmojiOf(type);
   const name = (wrap.querySelector('.add-name').value || '').trim();
   const desc = (wrap.querySelector('.add-desc').value || '').trim();
   if (!name) { toast('이름을 적어 주세요'); wrap.querySelector('.add-name').focus(); return; }
@@ -1567,7 +1653,7 @@ function addTodo(type) {
     name: name.slice(0, 20),
     desc: desc.slice(0, 30),
   };
-  (type === 'habit' ? state.habits : state.reading).push(item);
+  listOf(type).push(item);
   save();
   renderMomModal();
   renderTab();
@@ -1575,12 +1661,13 @@ function addTodo(type) {
 }
 
 async function delTodo(type, id) {
-  const list = type === 'habit' ? state.habits : state.reading;
+  const list = listOf(type);
   const item = list.find((i) => i.id === id);
   if (!item) return;
   const ok = await confirmDialog('항목 삭제', '“' + item.name + '”을(를) 지울까요?\n지난 기록은 그대로 남아요.', '지우기', true);
   if (!ok) return;
   if (type === 'habit') state.habits = state.habits.filter((i) => i.id !== id);
+  else if (type === 'craft') state.craft = state.craft.filter((i) => i.id !== id);
   else state.reading = state.reading.filter((i) => i.id !== id);
   ui.mom.edit = null;
   save();
@@ -1592,7 +1679,7 @@ async function delTodo(type, id) {
 function saveTodo(type, id) {
   const row = $('[data-edit-row="' + type + ':' + id + '"]');
   if (!row) return;
-  const list = type === 'habit' ? state.habits : state.reading;
+  const list = listOf(type);
   const item = list.find((i) => i.id === id);
   if (!item) return;
   const emoji = (row.querySelector('.edit-emoji').value || '').trim() || '✅';
@@ -1680,9 +1767,9 @@ function changePin() {
 }
 
 async function resetToday() {
-  const ok = await confirmDialog('오늘 기록 초기화', '오늘 체크한 습관·독서 기록을 모두 지울까요?\n모은 포켓몬과 사탕은 그대로예요.', '초기화', true);
+  const ok = await confirmDialog('오늘 기록 초기화', '오늘 체크한 습관·독서·종이접기 기록을 모두 지울까요?\n모은 포켓몬과 사탕은 그대로예요.', '초기화', true);
   if (!ok) return;
-  state.days[dk(new Date())] = { habits: {}, reading: {}, habitClaimed: false, readingClaimed: false };
+  state.days[dk(new Date())] = { habits: {}, reading: {}, craft: {}, habitClaimed: false, readingClaimed: false, craftClaimed: false };
   save();
   renderStats();
   renderMomModal();
@@ -1803,8 +1890,9 @@ function openHelp() {
     '<div class="help-body">' +
       '<h3>🧼 1. 매일 습관 체크</h3>' +
       '<p>숙제 탭에서 <b>손씻기·양말과 옷정리·가방정리</b>를 하나씩 눌러 체크해요. 3개를 모두 체크하면 <b>몬스터볼 1개 받기</b> 버튼이 주황색으로 켜져요. 누르면 그날 몬스터볼을 받을 수 있어요. (하루 1번)</p>' +
-      '<h3>📖 2. 독서 보너스</h3>' +
-      '<p>첫 화면 습관 목록 바로 아래 <b>보너스 · 책 읽기</b>에서 <b>한글책 1권 혼자읽기</b>를 체크하면 <b>보너스 몬스터볼 1개</b>를 더 받을 수 있어요. 습관 몬스터볼과 합치면 하루 최대 2개!</p>' +
+      '<h3>📖 2. 보너스 — 책 읽기 · 종이접기</h3>' +
+      '<p>첫 화면 습관 목록 바로 아래 <b>보너스 · 책 읽기</b>에서 <b>한글책 1권 혼자읽기</b>를 체크하면 <b>보너스 몬스터볼 1개</b>를 받아요.</p>' +
+      '<p>그 아래 <b>보너스 · 종이접기</b>에서 <b>색종이로 배 접기</b>를 체크하면 <b>보너스 몬스터볼 1개</b>를 또 받을 수 있어요. 습관 몬스터볼까지 합치면 <b>하루 최대 3개</b>! (항목마다 하루 1번)</p>' +
       '<h3>🔴 3. 몬스터볼 열기</h3>' +
       '<p>몬스터볼·선물 카드에서 <b>몬스터볼 열기!</b>를 누르면 몬스터볼이 흔들흔들… 하고 새로운 친구가 나와요. 새 친구는 도감에 등록되고 놀이터에 나와요.</p>' +
       '<p>이미 만난 친구가 또 나오면 <b>🍬 진화 사탕 +1</b>과 <b>🍓 열매 +3</b>을 받아요. 전설 포켓몬은 아주 가끔 나오고, 10번째 몬스터볼에는 꼭 한 번 만날 수 있어요! 🌈</p>' +
@@ -1820,7 +1908,7 @@ function openHelp() {
       '<p>오른쪽 위 <b>🔒 엄마</b>를 누르고 비밀번호 <b>9999</b>을 누르면 열려요.</p>' +
       '<ul>' +
         '<li><b>선물</b>: 몬스터볼 +1, 진화 사탕 +1, 열매 +5를 바로 지급</li>' +
-        '<li><b>할 일</b>: 습관·독서 항목 추가 / 수정 / 삭제</li>' +
+        '<li><b>할 일</b>: 습관·독서·종이접기 항목 추가 / 수정 / 삭제</li>' +
         '<li><b>포켓몬</b>: 원하는 포켓몬 선물, 새 포켓몬 직접 추가(번호·이름·등급)</li>' +
         '<li><b>설정</b>: 비밀번호 변경, 오늘 기록 초기화</li>' +
       '</ul>' +
