@@ -299,7 +299,7 @@ ul{padding:0;list-style:none}
 .stage-empty img{width:64px;margin:0 auto 8px;opacity:.85}
 
 .stage-mon{
-  position:absolute;transform:translate(-50%,-100%);
+  position:absolute;transform:translate(-50%,-100%) scale(var(--mon,1));transform-origin:50% 100%;
   display:flex;flex-direction:column;align-items:center;gap:2px;
   transition:left .8s ease-in-out,top .8s ease-in-out;z-index:2;will-change:left,top;
   border:0;background:none;padding:0;font-family:inherit;cursor:pointer;
@@ -375,6 +375,10 @@ ul{padding:0;list-style:none}
 }
 .stage-mon.is-sel .stage-mon__name{background:#FFF0D2;border-color:#E9C382;color:#8A5716}
 
+/* 친구가 많을 때는 이름표를 숨기고, 고른 친구만 보여 줘요 */
+.stage.is-crowded .stage-mon__name{display:none}
+.stage.is-crowded .stage-mon.is-sel .stage-mon__name{display:inline-block}
+
 .bubble{
   position:absolute;z-index:40;transform:translate(-50%,-100%);
   background:#FFFDF8;border:2px solid #F0DDBB;border-radius:16px;
@@ -425,6 +429,7 @@ ul{padding:0;list-style:none}
 .pet-btn--berry{background:#FCE6E3;border-color:#F3C4BC;color:#B04A3C}
 .pet-btn--ball{background:#EAE4F7;border-color:#D3C6EE;color:#6B54A5}
 .pet-btn--place{background:#E5F1E0;border-color:#C3DFB5;color:#4F7C41}
+.pet-btn--evo{background:#FBE7F2;border-color:#EFC0D9;color:#A6477C}
 .pet-btn:disabled{opacity:.45;filter:none;transform:none;cursor:not-allowed}
 .pet-empty{display:flex;align-items:center;gap:12px;color:var(--ink-3);font-size:13px;font-weight:700;line-height:1.6}
 .pet-empty img{width:52px;opacity:.8}
@@ -926,7 +931,8 @@ img.is-fallback{opacity:.55}
   .mom-add input{padding:8px;font-size:12px}
 }
 @media (max-width:480px){
-  .stage{min-height:215px}
+  /* 16:9 비율을 강제하면 좁은 폰에서 무대가 옆으로 삐져나와요 — 높이만 고정 */
+  .stage{aspect-ratio:auto;height:215px;min-height:0}
   .stage-mon img{width:clamp(38px,10.5vw,46px);height:clamp(38px,10.5vw,46px)}
   .stage-mon__name{font-size:9.5px;padding:1px 6px}
 }

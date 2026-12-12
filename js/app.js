@@ -10,7 +10,6 @@ window.addEventListener('unhandledrejection', (e) => { window.__errors.push('pro
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.prototype.slice.call(root.querySelectorAll(sel));
 const pad2 = (n) => (n < 10 ? '0' : '') + n;
-const MAX_STAGE = 8;
 const LS_KEY = 'dami-pokemon-v1';
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -59,6 +58,7 @@ function defaultState() {
     recent: [],
     opens: 0,
     battle: { wins: 0, losses: 0 },
+    stageOpen: true,    /* 놀이터 정원 제한 없이 모두 꺼내 놓았는지 (예전 저장 파일 1회 변환용) */
   };
 }
 
@@ -143,7 +143,7 @@ function normalizeState(raw) {
       uid: typeof p.uid === 'string' && p.uid ? p.uid : uid(),
       id,
       intimacy: Math.max(0, Math.min(MAX_INTIMACY, num(p.intimacy, 0))),
-      slot: (Number.isInteger(p.slot) && p.slot >= 0 && p.slot < MAX_STAGE) ? p.slot : null,
+      slot: (Number.isInteger(p.slot) && p.slot >= 0) ? p.slot : null,
     });
     return acc;
   }, []) : [];
@@ -156,6 +156,19 @@ function normalizeState(raw) {
       else usedSlots.add(p.slot);
     }
   });
+
+  /* 예전 저장 파일: 놀이터가 8마리로 차서 볼 속에 남아 있던 친구들을 한 번만 다 꺼내 놓아요 */
+  const stageCramped = raw.stageOpen !== true;
+  out.stageOpen = true;
+  if (stageCramped) {
+    let next = 0;
+    out.pokemons.forEach((p) => {
+      if (p.slot != null) return;
+      while (usedSlots.has(next)) next++;
+      p.slot = next;
+      usedSlots.add(next);
+    });
+  }
 
   /* 보유한 포켓몬은 반드시 도감에 등록 */
   out.pokemons.forEach((p) => {
@@ -267,10 +280,12 @@ const MAX_BALLS_PER_DAY = 3;
 function collectedCount() { return getDex().filter((d) => state.registered[d.n]).length; }
 function ownedOf(id) { return state.pokemons.filter((p) => p.id === Number(id)); }
 function selectedMon() { return state.pokemons.find((p) => p.uid === ui.selUid) || null; }
+/* 놀이터 자리는 정원 제한 없이 이어서 붙여요 */
 function freeSlot() {
   const used = new Set(state.pokemons.filter((p) => p.slot != null).map((p) => p.slot));
-  for (let i = 0; i < MAX_STAGE; i++) if (!used.has(i)) return i;
-  return null;
+  let i = 0;
+  while (used.has(i)) i++;
+  return i;
 }
 function intimacyLevel(p) { return Math.min(20, Math.floor(p.intimacy / INTIMACY_PER_LEVEL) + 1); }
 function rarityOf(d) { return RARITY[d.rarity] || RARITY.common; }
@@ -639,7 +654,7 @@ function revealResult(res) {
       (res.isNew ? '<button class="primary-btn" data-goto="dex" type="button">도감에서 보기</button>' : '') +
     '</div>' +
     '<p class="open-sub" style="margin:12px 0 0">' + (res.isNew
-      ? (() => { const mon = res.uid ? state.pokemons.find((p) => p.uid === res.uid) : null; return mon && mon.slot != null ? '놀이터에 나와 있을 거예요! 🛝' : '놀이터가 가득 차서 볼 속에 있어요. 도감에서 꺼내 주세요!'; })()
+      ? '놀이터에 나와 있을 거예요! 🛝'
       : '다음엔 새 친구가 나올지도 몰라요!') + '</p>';
   if (res.isNew) confetti(46);
 }
@@ -661,11 +676,13 @@ function renderDex() {
 
 function playgroundHTML() {
   const bg = BACKGROUNDS.find((b) => b.key === state.bg) || BACKGROUNDS[1];
-  const placed = state.pokemons.filter((p) => p.slot != null).sort((a, b) => a.slot - b.slot).slice(0, MAX_STAGE);
-  const mons = placed.map((p) => {
+  const placed = placedMons();
+  const spots = stageLayout(placed);
+  const scale = stageScale(placed.length);
+  const crowded = placed.length > 14;
+  const mons = placed.map((p, i) => {
     const d = dexOf(p.id); if (!d) return '';
-    const raw = ROAM.pos[p.uid] || STAGE_SLOTS[p.slot] || STAGE_SLOTS[0];
-    const s = roamPt(raw);
+    const s = roamPt(spots[i] || { x: 50, y: 85 });
     const dir = ROAM.dir[p.uid] || 1;
     return '<button class="stage-mon ' + (p.uid === ui.selUid ? 'is-sel' : '') + '" style="left:' + s.x.toFixed(2) + '%;top:' + s.y.toFixed(2) + '%;z-index:' + roamZ(s.y) + '" data-mon="' + p.uid + '" type="button" aria-label="' + esc(d.name) + '">' +
       '<span class="mon-body" style="--dir:' + dir + '"><img src="' + artwork(d.n) + '" alt="' + esc(d.name) + '" loading="lazy" onerror="window.imgFallback(this)"></span>' +
@@ -681,7 +698,7 @@ function playgroundHTML() {
     '<div class="bg-tabs">' + BACKGROUNDS.map((b) =>
       '<button class="bg-tab ' + (b.key === state.bg ? 'is-active' : '') + '" data-bg="' + b.key + '" type="button"><span class="bg-tab__emoji">' + b.emoji + '</span>' + b.label + '</button>'
     ).join('') + '</div>' +
-    '<div class="stage" id="stage" style="background-image:url(\'' + bg.src + '\')">' + empty + mons + '</div>' +
+    '<div class="stage' + (crowded ? ' is-crowded' : '') + '" id="stage" style="--mon:' + scale + ';background-image:url(\'' + bg.src + '\')">' + empty + mons + '</div>' +
     '<p class="stage-hint">친구들이 뛰어놀고 있어요! 눌러서 대사를 듣고, 쓰다듬거나 열매 간식을 주세요 🍓</p>' +
     petDetailHTML() +
   '</div>';
@@ -692,18 +709,89 @@ function playgroundHTML() {
    ========================================================= */
 const ROAM = {
   pos: {},        /* uid -> { x, y } 현재 위치(%) */
+  base: {},       /* uid -> { x, y } 놀이터에 처음 나온 자리(%) */
   dir: {},        /* uid -> 1 | -1 바라보는 방향 */
   timers: [],
 };
-const ROAM_MIN_X = 13, ROAM_MAX_X = 87, ROAM_MIN_Y = 68, ROAM_MAX_Y = 93;
+/* 놀이터 구역 — 친구가 많으면 무대 위쪽까지 넓게 써요 */
+let ROAM_AREA = { minX: 13, maxX: 87, minY: 68, maxY: 93 };
 const ROAM_REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
-function roamZ(y) { return 2 + Math.round(y - ROAM_MIN_Y); }
+function roamZ(y) { return 2 + Math.round((y - 40) * 0.55); }
 function roamPt(pt) {
   return {
-    x: Math.max(ROAM_MIN_X, Math.min(ROAM_MAX_X, Number(pt.x) || 50)),
-    y: Math.max(ROAM_MIN_Y, Math.min(ROAM_MAX_Y, Number(pt.y) || 85)),
+    x: Math.max(ROAM_AREA.minX, Math.min(ROAM_AREA.maxX, Number(pt.x) || 50)),
+    y: Math.max(ROAM_AREA.minY, Math.min(ROAM_AREA.maxY, Number(pt.y) || 85)),
   };
+}
+
+/* =========================================================
+   놀이터 배치 — 정원 제한 없이 가진 친구 모두 함께
+   ========================================================= */
+function stageArea(count) {
+  if (count <= 8) return { minX: 13, maxX: 87, minY: 68, maxY: 93 };
+  const t = Math.min(1, (count - 8) / 30);
+  return { minX: 13 - 6 * t, maxX: 87 + 6 * t, minY: 68 - 10 * t, maxY: 93 };
+}
+function stageScale(count) {
+  if (count <= 8) return 1;
+  return Math.max(0.62, Math.round((1 - (count - 8) * 0.014) * 100) / 100);
+}
+function hash01(i, salt) {
+  const x = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453;
+  return x - Math.floor(x);
+}
+function stagePositions(count) {
+  const n = Math.max(0, count);
+  if (!n) return [];
+  if (n <= 8) return STAGE_SLOTS.slice(0, n).map((s) => ({ x: s.x, y: s.y }));
+  const a = stageArea(n);
+  const cols = Math.max(4, Math.ceil(Math.sqrt(n * 2.4)));
+  const rows = Math.ceil(n / cols);
+  const cw = (a.maxX - a.minX) / cols;
+  const rh = (a.maxY - a.minY) / rows;
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const c = i % cols, r = Math.floor(i / cols);
+    const x = a.minX + cw * (c + 0.5) + (hash01(i, 3) - 0.5) * cw * 0.5;
+    const y = a.minY + rh * (r + 0.5) + (hash01(i, 7) - 0.5) * rh * 0.5;
+    out.push({ x: Math.max(a.minX, Math.min(a.maxX, x)), y: Math.max(a.minY, Math.min(a.maxY, y)) });
+  }
+  return out;
+}
+/* 이미 서 있는 친구들에서 가장 먼 빈 자리를 골라요 */
+function pickOpenSpot(cands, taken) {
+  let best = cands[0] || { x: 50, y: 85 };
+  let bestD = -1;
+  cands.forEach((c) => {
+    if (taken.some((t) => Math.abs(t.x - c.x) < 0.4 && Math.abs(t.y - c.y) < 0.4)) return;
+    let d = 1e9;
+    if (taken.length) {
+      d = Infinity;
+      taken.forEach((t) => { d = Math.min(d, Math.hypot(t.x - c.x, (t.y - c.y) * 2)); });
+    }
+    if (d > bestD) { bestD = d; best = c; }
+  });
+  return { x: best.x, y: best.y };
+}
+function placedMons() {
+  return state.pokemons.filter((p) => p.slot != null).sort((a, b) => a.slot - b.slot);
+}
+/* 친구별 놀이터 자리 — 이미 뛰놀던 친구는 그 자리를 지켜요 */
+function stageLayout(placed) {
+  ROAM_AREA = stageArea(placed.length);
+  const cands = stagePositions(placed.length);
+  const taken = [];
+  const out = placed.map((p) => {
+    const cur = ROAM.pos[p.uid];
+    let spot;
+    if (cur) spot = roamPt(cur);
+    else spot = roamPt(pickOpenSpot(cands, taken));
+    taken.push(spot);
+    ROAM.base[p.uid] = spot;
+    return spot;
+  });
+  return out;
 }
 
 function roamClear() {
@@ -731,9 +819,9 @@ function roamTarget(cur, dist, jitterY) {
   for (let i = 0; i < 6; i++) {
     const sign = Math.random() < 0.5 ? -1 : 1;
     let x = cur.x + sign * dist * (0.7 + Math.random() * 0.6);
-    if (x < ROAM_MIN_X || x > ROAM_MAX_X) x = cur.x - sign * dist * (0.7 + Math.random() * 0.6);
-    x = Math.max(ROAM_MIN_X, Math.min(ROAM_MAX_X, x));
-    const y = Math.max(ROAM_MIN_Y, Math.min(ROAM_MAX_Y, cur.y + (Math.random() * 2 - 1) * jitterY));
+    if (x < ROAM_AREA.minX || x > ROAM_AREA.maxX) x = cur.x - sign * dist * (0.7 + Math.random() * 0.6);
+    x = Math.max(ROAM_AREA.minX, Math.min(ROAM_AREA.maxX, x));
+    const y = Math.max(ROAM_AREA.minY, Math.min(ROAM_AREA.maxY, cur.y + (Math.random() * 2 - 1) * jitterY));
     best = { x: x, y: y };
     const crowded = others.some((o) => Math.abs(o.x - x) < 12 && Math.abs(o.y - y) < 8);
     if (!crowded && Math.abs(x - cur.x) > dist * 0.45) break;
@@ -861,25 +949,20 @@ function startRoam() {
   roamClear();
   const stage = $('#stage');
   if (!stage) return;
-  const placed = state.pokemons.filter((p) => p.slot != null)
-    .sort((a, b) => a.slot - b.slot).slice(0, MAX_STAGE);
+  const placed = placedMons();
+  const spots = stageLayout(placed);
   /* 지금 놀이터에 있는 친구 위치만 남기기 */
   const keep = {};
-  placed.forEach((p) => { if (ROAM.pos[p.uid]) keep[p.uid] = ROAM.pos[p.uid]; });
+  placed.forEach((p, i) => { keep[p.uid] = spots[i]; });
   ROAM.pos = keep;
 
   placed.forEach((p, i) => {
     const el = roamEl(p.uid);
     if (!el) return;
-    if (!ROAM.pos[p.uid]) {
-      const s = STAGE_SLOTS[p.slot] || STAGE_SLOTS[0];
-      ROAM.pos[p.uid] = roamPt(s);
-    } else {
-      ROAM.pos[p.uid] = roamPt(ROAM.pos[p.uid]);
-    }
     if (ROAM.dir[p.uid] == null) ROAM.dir[p.uid] = Math.random() < 0.5 ? -1 : 1;
     roamSetDir(el, p.uid, ROAM.dir[p.uid]);
-    roamAfter(() => roamStep(p.uid), 260 + i * 300 + Math.random() * 700);
+    /* 친구가 많을 때는 차례대로 조금씩 늦게 출발 */
+    roamAfter(() => roamStep(p.uid), 260 + i * Math.max(120, 2400 / Math.max(6, placed.length)) + Math.random() * 700);
   });
 }
 
@@ -902,9 +985,42 @@ function roamCheer(uid) {
 }
 
 function monPos(p) {
-  const pos = ROAM.pos[p.uid];
-  if (pos) return pos;
-  return STAGE_SLOTS[p.slot] || STAGE_SLOTS[0];
+  return ROAM.pos[p.uid] || ROAM.base[p.uid] || { x: 50, y: 85 };
+}
+
+/* ---------- 진화 사탕 먹이기 (놀이터·도감 상세 공통) ---------- */
+function evoCandyCost(d) {
+  const e = d && Array.isArray(d.evo) ? d.evo[0] : null;
+  const c = e ? Number(e.cost) : NaN;
+  return Number.isFinite(c) && c > 0 ? c : EVO_COST;
+}
+function canEvolve(d) {
+  return !!(d && Array.isArray(d.evo) && d.evo.length);
+}
+function evoButtonsHTML(p, d) {
+  if (!p || !canEvolve(d)) return '';
+  const cost = evoCandyCost(d);
+  const can = state.candy >= cost;
+  const multiple = d.evo.length > 1;
+  return d.evo.map((e) => {
+    const t = dexOf(e.to);
+    if (!t) return '';
+    const label = multiple
+      ? '🍬 ' + esc(t.name)
+      : (can ? '🍬 진화하기' : '🍬 사탕 ' + cost + '개 필요');
+    return '<button class="pet-btn pet-btn--evo" data-evo-uid="' + p.uid + '" data-to="' + Number(e.to) + '" type="button"' +
+      (can ? '' : ' disabled aria-disabled="true" title="🍬 진화 사탕이 모자라요"') + '>' + label + '</button>';
+  }).join('');
+}
+function evoNoteText(d) {
+  if (!canEvolve(d)) return '쓰다듬으면 친밀도가 올라가요. 열매를 주면 5만큼 쑥쑥!';
+  const cost = evoCandyCost(d);
+  const can = state.candy >= cost;
+  const target = d.evo.length > 1
+    ? d.evo.map((e) => esc(dexOf(e.to) ? dexOf(e.to).name : '')).join(' · ') + ' 중 하나'
+    : esc(dexOf(d.evo[0].to) ? dexOf(d.evo[0].to).name : '');
+  if (!can) return '🍬 진화 사탕 ' + cost + '개가 필요해요. 같은 친구를 또 만나면 사탕을 받아요!';
+  return '🍬 사탕 ' + cost + '개를 먹이면 ' + target + '로 진화해요!';
 }
 
 function petDetailHTML() {
@@ -930,11 +1046,12 @@ function petDetailHTML() {
     '<div class="pet-actions">' +
       '<button class="pet-btn pet-btn--pet" data-pet="pet" data-uid="' + p.uid + '" type="button">👋 쓰다듬기</button>' +
       '<button class="pet-btn pet-btn--berry" data-pet="berry" data-uid="' + p.uid + '" type="button" ' + (state.berries < 1 ? 'disabled' : '') + '>🍓 열매 주기 (' + state.berries + ')</button>' +
+      evoButtonsHTML(p, d) +
       (p.slot == null
         ? '<button class="pet-btn pet-btn--place" data-pet="place" data-uid="' + p.uid + '" type="button">🌳 놀이터로</button>'
         : '<button class="pet-btn pet-btn--ball" data-pet="ball" data-uid="' + p.uid + '" type="button">🔴 볼에 넣기</button>') +
     '</div>' +
-    '<p class="pet-detail__note">쓰다듬으면 친밀도가 올라가요. 열매를 주면 5만큼 쑥쑥!</p>' +
+    '<p class="pet-detail__note">' + evoNoteText(d) + '</p>' +
   '</div>';
 }
 
@@ -988,11 +1105,13 @@ function openPokemonModal(id) {
       '<p class="result-desc">' + esc(d.desc) + '</p>' +
       '<p class="intimacy__num" style="margin-top:6px">❤️ 친밀도 Lv.' + lvl + ' · ' + (mons.length > 1 ? mons.length + '마리 보유' : '1마리 보유') + '</p>' +
       '<div class="modal-actions" style="flex-direction:column">' +
+        evoButtonsHTML(p, d) +
         (p.slot == null
           ? '<button class="primary-btn" data-pet="place" data-uid="' + p.uid + '" type="button">🌳 놀이터로 보내기</button>'
           : '<button class="ghost-btn" data-pet="ball" data-uid="' + p.uid + '" type="button" style="margin:0">🔴 볼에 넣기</button>') +
         '<button class="ghost-btn" data-close-modal type="button">닫기</button>' +
       '</div>' +
+      (canEvolve(d) ? '<p class="open-sub" style="margin:4px 0 0">' + evoNoteText(d) + '</p>' : '') +
     '</div>',
     '', { closable: true }
   );
@@ -1034,9 +1153,7 @@ function actPet(kind, uidStr) {
     closeModal();
     toast('🔴 ' + josaIga(d.name) + ' 볼에 들어갔어요!');
   } else if (kind === 'place') {
-    const slot = freeSlot();
-    if (slot == null) { toast('놀이터가 가득 찼어요! 한 마리를 볼에 넣어 주세요'); return; }
-    p.slot = slot;
+    p.slot = freeSlot();
     ui.selUid = p.uid;
     save();
     if (ui.tab === 'dex') renderDex();
@@ -1227,7 +1344,7 @@ function evolve(uidStr, toId) {
   state.recent = state.recent.slice(0, 8);
   save();
   renderStats();
-  renderEvolve();
+  renderTab();
   showEvolveModal(from, to, isNew);
 }
 
